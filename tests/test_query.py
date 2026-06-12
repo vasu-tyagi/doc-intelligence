@@ -114,3 +114,37 @@ def test_query_endpoint_without_document_returns_400():
     resp = client.post("/query", json={"question": "hello"})
 
     assert resp.status_code == 400
+
+
+def test_query_endpoint_translates_exhausted_gemini_503_to_clean_503():
+    from google.genai.errors import ServerError
+
+    from app import state
+    from app.main import app, get_llm
+
+    class _FakeRetriever:
+        def retrieve(self, question):
+            node = TextNode(
+                text="t",
+                metadata={"page_number": 1, "chunk_id": "c1", "source": "d.pdf", "route": "llama"},
+            )
+            return [NodeWithScore(node=node, score=0.9)]  # passes the gate
+
+    class _FakeIndex:
+        def as_retriever(self, **kwargs):
+            return _FakeRetriever()
+
+    class _BusyLLM:
+        def chat(self, messages):
+            raise ServerError(503, {"error": {"code": 503, "message": "high demand"}})
+
+    state.session.index = _FakeIndex()
+    app.dependency_overrides[get_llm] = lambda: _BusyLLM()
+    try:
+        resp = TestClient(app).post("/query", json={"question": "anything"})
+    finally:
+        app.dependency_overrides.clear()
+        state.session.index = None
+
+    assert resp.status_code == 503
+    assert resp.json()["detail"] == "The model is busy right now, please try again in a moment."

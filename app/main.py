@@ -2,6 +2,7 @@ from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from google.genai.errors import ServerError
 from llama_index.core.base.embeddings.base import BaseEmbedding
 
 from app.config import settings
@@ -101,7 +102,19 @@ def query(req: QueryRequest, llm=Depends(get_llm)) -> QueryAnswer:
     if not session.has_document():
         raise HTTPException(status_code=400, detail="Upload a document first.")
 
-    result = answer_query(req.question, index=session.index, llm=llm)
+    try:
+        result = answer_query(req.question, index=session.index, llm=llm)
+    except ServerError as exc:
+        # Gemini transient overload after the SDK exhausted its own retries.
+        # Translate the 503 into a clean HTTP 503 so the frontend shows its
+        # friendly "model is busy" notice instead of an unhandled 500. Other
+        # server errors are left to propagate unchanged.
+        if getattr(exc, "code", None) == 503:
+            raise HTTPException(
+                status_code=503,
+                detail="The model is busy right now, please try again in a moment.",
+            )
+        raise
 
     return QueryAnswer(
         answer=result.answer,
