@@ -9,6 +9,11 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
 
+class ExtractionError(Exception):
+    """Raised when a route cannot produce usable text from a file, for example a
+    scanned or image-only PDF with no extractable text. Shared by all routes."""
+
+
 @dataclass
 class PageText:
     """One page of extracted text plus the metadata the pipeline needs to keep.
