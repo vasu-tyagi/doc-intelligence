@@ -50,3 +50,21 @@ def test_question_input_starts_disabled_until_ingestion(html):
     qpos = html.index('id="question-input"')
     snippet = html[qpos - 300 : qpos + 300]
     assert "disabled" in snippet
+
+
+def test_has_loading_indicator(html):
+    assert 'id="answer-loading"' in html
+    assert "Searching the document" in html
+
+
+def test_has_error_notice_area(html):
+    assert 'id="answer-notice"' in html
+
+
+def test_has_friendly_error_messages(html):
+    assert "please try again in a moment" in html  # 503 / busy model
+    assert "Something went wrong, please try again" in html  # generic fallback
+
+
+def test_upload_button_shows_indexing_state(html):
+    assert "Indexing" in html

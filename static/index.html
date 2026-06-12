@@ -6,140 +6,242 @@
 <title>AI Document Intelligence</title>
 <style>
   :root {
-    --bg: #f6f7f9;
-    --card: #ffffff;
-    --ink: #1c2430;
-    --muted: #5b6675;
-    --line: #e3e7ec;
-    --accent: #2257d6;
-    --accent-ink: #ffffff;
-    --ok: #1b7f4d;
-    --warn: #b3261e;
-    --unknown-bg: #fdf3e7;
-    --unknown-ink: #8a5a13;
+    --bg: #0d1117;
+    --bg-grad: radial-gradient(1200px 600px at 80% -10%, #161d2b 0%, #0d1117 55%);
+    --surface: #161b22;
+    --surface-2: #1c232d;
+    --border: #262d38;
+    --border-soft: #20262f;
+    --text: #e6edf3;
+    --text-soft: #c4cdd8;
+    --muted: #8b95a3;
+    --accent: #6c8cff;
+    --accent-hover: #8098ff;
+    --accent-soft: rgba(108, 140, 255, 0.14);
+    --ok: #44c98a;
+    --warn: #e3b341;
+    --warn-bg: rgba(227, 179, 65, 0.10);
+    --warn-border: rgba(227, 179, 65, 0.28);
+    --radius: 12px;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.22);
   }
   * { box-sizing: border-box; }
+  html, body { height: 100%; }
   body {
     margin: 0;
-    background: var(--bg);
-    color: var(--ink);
-    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg-grad), var(--bg);
+    background-attachment: fixed;
+    color: var(--text);
+    font: 15px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
-  .wrap { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
-  header { margin-bottom: 24px; }
-  h1 { font-size: 1.45rem; margin: 0 0 4px; }
-  .sub { color: var(--muted); font-size: 0.95rem; margin: 0; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 40px 32px 72px; }
+
+  header { margin-bottom: 32px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: linear-gradient(140deg, var(--accent), #9a6cff);
+    display: grid; place-items: center;
+    font-weight: 700; color: #fff; font-size: 18px;
+    box-shadow: 0 4px 14px rgba(108,140,255,0.35);
+  }
+  h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); font-size: 0.95rem; margin: 8px 0 0; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: minmax(360px, 420px) 1fr;
+    gap: 28px;
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+    .wrap { padding: 28px 18px 56px; }
+  }
+
   .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 10px;
-    padding: 20px;
-    margin-bottom: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 22px;
+    box-shadow: var(--shadow);
   }
+  .col-controls { display: flex; flex-direction: column; gap: 22px; }
+  .answer-panel { min-height: 340px; position: sticky; top: 28px; }
+
   .card h2 {
-    font-size: 0.8rem;
-    letter-spacing: 0.08em;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
     text-transform: uppercase;
     color: var(--muted);
-    margin: 0 0 14px;
+    margin: 0 0 16px;
+    display: flex; align-items: center; gap: 8px;
   }
-  label { display: block; font-size: 0.9rem; margin-bottom: 6px; color: var(--muted); }
+  .step {
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent-soft); color: var(--accent);
+    display: grid; place-items: center; font-size: 0.7rem; font-weight: 700;
+  }
+
+  label { display: block; font-size: 0.85rem; margin-bottom: 7px; color: var(--text-soft); }
+
   input[type="file"] {
-    width: 100%;
-    padding: 10px;
-    border: 1px dashed var(--line);
-    border-radius: 8px;
-    background: var(--bg);
+    width: 100%; padding: 11px; font: inherit; color: var(--text-soft);
+    border: 1px dashed var(--border); border-radius: 9px; background: var(--surface-2);
+    transition: border-color .15s ease;
   }
-  .routes { display: flex; gap: 18px; margin: 14px 0; flex-wrap: wrap; }
+  input[type="file"]:hover { border-color: var(--accent); }
+  input[type="file"]::file-selector-button {
+    font: inherit; margin-right: 12px; padding: 6px 12px;
+    border: 1px solid var(--border); border-radius: 7px;
+    background: var(--surface); color: var(--text); cursor: pointer;
+  }
+
+  .routes { display: flex; flex-direction: column; gap: 10px; margin: 16px 0; }
   .routes label {
-    display: flex; align-items: center; gap: 7px;
-    margin: 0; color: var(--ink); font-size: 0.92rem; cursor: pointer;
+    display: flex; align-items: center; gap: 10px; margin: 0; cursor: pointer;
+    color: var(--text-soft); font-size: 0.9rem;
+    padding: 10px 12px; border: 1px solid var(--border-soft);
+    border-radius: 9px; background: var(--surface-2);
+    transition: border-color .15s ease, background .15s ease;
   }
-  .hint { font-size: 0.8rem; color: var(--muted); }
+  .routes label:hover { border-color: var(--accent); }
+  .routes input[type="radio"] { accent-color: var(--accent); width: 16px; height: 16px; }
+  .hint { font-size: 0.78rem; color: var(--muted); margin: 0 0 16px; }
+
   button {
-    font: inherit;
-    background: var(--accent);
-    color: var(--accent-ink);
-    border: 0;
-    border-radius: 8px;
-    padding: 10px 18px;
-    cursor: pointer;
+    font: inherit; font-weight: 600;
+    background: var(--accent); color: #0b1020;
+    border: 0; border-radius: 9px; padding: 11px 18px; cursor: pointer;
+    transition: background .15s ease, transform .05s ease, opacity .15s ease;
   }
-  button:disabled { background: #aebdd8; cursor: not-allowed; }
-  .row { display: flex; gap: 10px; }
-  .row input[type="text"] {
-    flex: 1;
-    font: inherit;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: 8px;
+  button:hover:not(:disabled) { background: var(--accent-hover); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-full { width: 100%; }
+
+  .ask-row { display: flex; gap: 10px; }
+  .ask-row input[type="text"] {
+    flex: 1; font: inherit; color: var(--text);
+    padding: 11px 13px; border: 1px solid var(--border); border-radius: 9px;
+    background: var(--surface-2); transition: border-color .15s ease;
   }
-  .row input[type="text"]:disabled { background: var(--bg); color: var(--muted); }
-  .status { margin-top: 12px; font-size: 0.9rem; min-height: 1.3em; }
+  .ask-row input[type="text"]::placeholder { color: var(--muted); }
+  .ask-row input[type="text"]:focus { outline: none; border-color: var(--accent); }
+  .ask-row input[type="text"]:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  .status { margin-top: 13px; font-size: 0.86rem; min-height: 1.2em; color: var(--muted); }
   .status.ok { color: var(--ok); }
-  .status.err { color: var(--warn); }
-  #answer-area { display: none; }
-  #answer-area.visible { display: block; }
-  .answer-text { white-space: pre-wrap; margin: 0 0 14px; }
-  .unknown {
-    background: var(--unknown-bg);
-    color: var(--unknown-ink);
-    border-radius: 8px;
-    padding: 12px 14px;
+  .status.warn {
+    color: var(--warn); background: var(--warn-bg);
+    border: 1px solid var(--warn-border); border-radius: 8px; padding: 9px 11px;
   }
-  #citations { border-top: 1px solid var(--line); padding-top: 12px; }
-  #citations:empty { display: none; border: 0; padding: 0; }
+  .status.spin { color: var(--text-soft); }
+
+  /* Answer panel states */
+  .empty-state { color: var(--muted); font-size: 0.92rem; padding: 8px 0 4px; }
+
+  .loading { display: flex; align-items: center; gap: 12px; color: var(--text-soft); font-size: 0.92rem; padding: 6px 0; }
+  .dots { display: inline-flex; gap: 5px; }
+  .dots span {
+    width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+    animation: bounce 1.2s infinite ease-in-out both;
+  }
+  .dots span:nth-child(2) { animation-delay: .15s; }
+  .dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes bounce {
+    0%, 80%, 100% { transform: scale(0.5); opacity: 0.4; }
+    40% { transform: scale(1); opacity: 1; }
+  }
+
+  .notice {
+    color: var(--warn); background: var(--warn-bg);
+    border: 1px solid var(--warn-border); border-radius: 9px;
+    padding: 13px 15px; font-size: 0.9rem;
+  }
+
+  .result { animation: fadeInUp .35s ease both; }
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  .answer-text {
+    white-space: pre-wrap; margin: 0 0 16px; font-size: 1rem; color: var(--text);
+    line-height: 1.65;
+  }
+  .answer-text.unknown {
+    color: var(--warn); background: var(--warn-bg);
+    border: 1px solid var(--warn-border); border-radius: 9px; padding: 14px 16px;
+  }
+  #citations { display: flex; flex-wrap: wrap; gap: 8px; }
+  #citations:empty { display: none; }
   .cite {
-    display: inline-block;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    font-size: 0.8rem;
-    color: var(--muted);
-    padding: 3px 9px;
-    margin: 0 6px 6px 0;
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 7px; font-size: 0.78rem; color: var(--muted);
+    padding: 5px 10px;
   }
-  .cite b { color: var(--ink); }
-  .score { font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
-  .spin { opacity: 0.65; }
+  .cite b { color: var(--accent); }
+  .score {
+    margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border-soft);
+    font-size: 0.78rem; color: var(--muted);
+  }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>AI Document Intelligence</h1>
-    <p class="sub">Upload a PDF, then ask questions. Answers cite the page they came from.</p>
+    <div class="brand">
+      <div class="logo">D</div>
+      <div>
+        <h1>AI Document Intelligence</h1>
+        <p class="sub">Upload a PDF, then ask questions. Answers cite the page they came from, and say so when the document does not contain the answer.</p>
+      </div>
+    </div>
   </header>
 
-  <section class="card">
-    <h2>1 &middot; Upload a document</h2>
-    <label for="pdf-input">PDF file</label>
-    <input id="pdf-input" type="file" accept=".pdf,application/pdf">
-    <div class="routes" role="radiogroup" aria-label="Extraction route">
-      <label><input type="radio" name="route" value="llama" checked> Standard (LlamaIndex)</label>
-      <label><input type="radio" name="route" value="opendataloader"> Complex PDFs (OpenDataLoader)</label>
-    </div>
-    <p class="hint">Use the complex route for PDFs with heavy tables or unusual layout. It falls back automatically if unavailable.</p>
-    <button id="upload-button" type="button">Upload &amp; index</button>
-    <div id="upload-status" class="status" aria-live="polite"></div>
-  </section>
+  <div class="grid">
+    <div class="col-controls">
+      <section class="card">
+        <h2><span class="step">1</span> Upload a document</h2>
+        <label for="pdf-input">PDF file</label>
+        <input id="pdf-input" type="file" accept=".pdf,application/pdf">
+        <div class="routes" role="radiogroup" aria-label="Extraction route">
+          <label><input type="radio" name="route" value="llama" checked> Standard &mdash; LlamaIndex reader</label>
+          <label><input type="radio" name="route" value="opendataloader"> Complex PDFs &mdash; OpenDataLoader</label>
+        </div>
+        <p class="hint">Use the complex route for PDFs with heavy tables or unusual layout. It falls back automatically if unavailable.</p>
+        <button id="upload-button" class="btn-full" type="button">Upload &amp; index</button>
+        <div id="upload-status" class="status" aria-live="polite"></div>
+      </section>
 
-  <section class="card">
-    <h2>2 &middot; Ask a question</h2>
-    <div class="row">
-      <input id="question-input" type="text" placeholder="Upload a document first&hellip;" disabled>
-      <button id="ask-button" type="button" disabled>Ask</button>
+      <section class="card">
+        <h2><span class="step">2</span> Ask a question</h2>
+        <div class="ask-row">
+          <input id="question-input" type="text" placeholder="Upload a document first&hellip;" disabled>
+          <button id="ask-button" type="button" disabled>Ask</button>
+        </div>
+      </section>
     </div>
-    <div id="query-status" class="status" aria-live="polite"></div>
-  </section>
 
-  <section class="card" id="answer-area" aria-live="polite">
-    <h2>Answer</h2>
-    <p class="answer-text" id="answer-text"></p>
-    <div id="citations"></div>
-    <div class="score" id="score-line"></div>
-  </section>
+    <div class="col-answer">
+      <section class="card answer-panel" id="answer-area" aria-live="polite">
+        <h2>Answer</h2>
+        <div id="answer-empty" class="empty-state">Your answer will appear here, with the page it came from. Off-document questions return a clear "not found" response.</div>
+        <div id="answer-loading" class="loading" hidden>
+          <span class="dots"><span></span><span></span><span></span></span>
+          <span>Searching the document&hellip;</span>
+        </div>
+        <div id="answer-notice" class="notice" hidden></div>
+        <div id="answer-result" class="result" hidden>
+          <p class="answer-text" id="answer-text"></p>
+          <div id="citations"></div>
+          <div class="score" id="score-line"></div>
+        </div>
+      </section>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -148,8 +250,10 @@
   const uploadStatus = document.getElementById("upload-status");
   const questionInput = document.getElementById("question-input");
   const askButton = document.getElementById("ask-button");
-  const queryStatus = document.getElementById("query-status");
-  const answerArea = document.getElementById("answer-area");
+  const answerEmpty = document.getElementById("answer-empty");
+  const answerLoading = document.getElementById("answer-loading");
+  const answerNotice = document.getElementById("answer-notice");
+  const answerResult = document.getElementById("answer-result");
   const answerText = document.getElementById("answer-text");
   const citations = document.getElementById("citations");
   const scoreLine = document.getElementById("score-line");
@@ -157,6 +261,40 @@
   function setStatus(el, message, kind) {
     el.textContent = message;
     el.className = "status" + (kind ? " " + kind : "");
+  }
+
+  // Show exactly one state inside the answer panel.
+  function showAnswer(state) {
+    answerEmpty.hidden = state !== "empty";
+    answerLoading.hidden = state !== "loading";
+    answerNotice.hidden = state !== "notice";
+    answerResult.hidden = state !== "result";
+  }
+
+  // Map any failure to a friendly, non-raw message.
+  function friendlyError(status, detail) {
+    if (status === 503 || status === 429) {
+      return "The model is busy right now, please try again in a moment.";
+    }
+    // Backend validation messages (400/404/422) are already user-friendly.
+    if (detail && status >= 400 && status < 500) return detail;
+    return "Something went wrong, please try again.";
+  }
+
+  async function send(url, options) {
+    let resp;
+    try {
+      resp = await fetch(url, options);
+    } catch {
+      return { ok: false, status: 0, body: null }; // network error
+    }
+    let body = null;
+    try {
+      body = await resp.json();
+    } catch {
+      body = null; // invalid / empty JSON
+    }
+    return { ok: resp.ok, status: resp.status, body };
   }
 
   function enableQuestions(filename) {
@@ -167,9 +305,10 @@
   }
 
   uploadButton.addEventListener("click", async () => {
+    setStatus(uploadStatus, "", null); // auto-clear previous notice
     const file = pdfInput.files[0];
     if (!file) {
-      setStatus(uploadStatus, "Choose a PDF file first.", "err");
+      setStatus(uploadStatus, "Choose a PDF file first.", "warn");
       return;
     }
     const route = document.querySelector('input[name="route"]:checked').value;
@@ -178,39 +317,36 @@
     form.append("route", route);
 
     uploadButton.disabled = true;
-    setStatus(uploadStatus, "Uploading and indexing…", "spin");
-    try {
-      const resp = await fetch("/upload", { method: "POST", body: form });
-      const body = await resp.json();
-      if (!resp.ok) throw new Error(body.detail || "Upload failed.");
+    uploadButton.textContent = "Indexing…";
+    setStatus(uploadStatus, "Uploading and indexing your document…", "spin");
+
+    const { ok, status, body } = await send("/upload", { method: "POST", body: form });
+    if (ok && body) {
       setStatus(uploadStatus,
         "Indexed " + body.filename + ": " + body.pages + " pages, " +
         body.chunk_count + " chunks (route: " + body.route + ").", "ok");
       enableQuestions(body.filename);
-    } catch (err) {
-      setStatus(uploadStatus, err.message, "err");
-    } finally {
-      uploadButton.disabled = false;
+    } else {
+      setStatus(uploadStatus, friendlyError(status, body && body.detail), "warn");
     }
+    uploadButton.disabled = false;
+    uploadButton.textContent = "Upload & index";
   });
 
   async function ask() {
     const question = questionInput.value.trim();
     if (!question) return;
 
-    askButton.disabled = true;
-    setStatus(queryStatus, "Searching the document…", "spin");
-    answerArea.classList.remove("visible");
-    try {
-      const resp = await fetch("/query", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question })
-      });
-      const body = await resp.json();
-      if (!resp.ok) throw new Error(body.detail || "Query failed.");
+    askButton.disabled = true; // prevent double-submit
+    showAnswer("loading");
 
-      setStatus(queryStatus, "");
+    const { ok, status, body } = await send("/query", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question })
+    });
+
+    if (ok && body) {
       answerText.textContent = body.answer;
       answerText.className = "answer-text" + (body.is_unknown ? " unknown" : "");
       citations.innerHTML = "";
@@ -218,19 +354,19 @@
         for (const c of body.citations) {
           const tag = document.createElement("span");
           tag.className = "cite";
-          tag.innerHTML = "<b>p. " + c.page_number + "</b> &middot; " + c.chunk_id;
+          tag.innerHTML = "<b>p. " + c.page_number + "</b> · " + c.chunk_id;
           citations.appendChild(tag);
         }
       }
       scoreLine.textContent = body.top_score === null
-        ? "No relevant passages retrieved."
+        ? "No relevant passages were retrieved."
         : "Top similarity score: " + body.top_score.toFixed(4);
-      answerArea.classList.add("visible");
-    } catch (err) {
-      setStatus(queryStatus, err.message, "err");
-    } finally {
-      askButton.disabled = false;
+      showAnswer("result");
+    } else {
+      answerNotice.textContent = friendlyError(status, body && body.detail);
+      showAnswer("notice");
     }
+    askButton.disabled = false;
   }
 
   askButton.addEventListener("click", ask);

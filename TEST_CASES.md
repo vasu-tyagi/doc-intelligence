@@ -155,3 +155,65 @@ These tests are defined before implementation. They should be implemented alongs
 - When the user opens the app.
 - Then the question input or submit action is disabled or returns a clear message.
 - And after a successful upload, the user can submit a question.
+
+## Sample Questions And Answers (real run)
+
+These are real questions asked against a real document through the running app
+(live Gemini embeddings and Gemini Flash LLM). The document is a 9-page Terms and
+Conditions template (`uploads/test.pdf`), ingested with the Standard LlamaIndex
+route into 7 chunks. Scores are the top retrieval similarity; the threshold is
+0.45. Answers are quoted as returned, lightly trimmed.
+
+### Answerable (score above threshold, LLM answers from context)
+
+1. Q: What does the term "Affiliate" mean in these Terms?
+   - A: An entity that controls, is controlled by, or is under common control with
+     a party, where "control" means ownership of 50% or more of the shares, equity
+     interest, or other securities entitled to vote for managing authority.
+   - Top score: 0.4876. Citations: pages 7, 6, 1.
+
+2. Q: How many days notice is given before material changes to the Terms take effect?
+   - A: At least 30 days' notice is given before material changes take effect.
+   - Top score: 0.5409. Citations: pages 9, 7, 3.
+
+3. Q: What information might I be asked to provide when placing an order for products?
+   - A: Your name, email, phone number, credit card number, the expiration date of
+     your credit card, your billing address, and your shipping information.
+   - Top score: 0.5379. Citations: pages 5, 1, 2.
+
+4. Q: Under what circumstances can the Company terminate my account?
+   - A: For any reason whatsoever, including without limitation if you breach the
+     Terms and Conditions.
+   - Top score: 0.5241. Citations: pages 3, 6, 2.
+
+5. Q: What does the document say about content backups and possible data loss?
+   - A: Regular backups are performed but the Company does not guarantee there will
+     be no loss or corruption, is not liable for the integrity of Content, and you
+     agree to keep an independent copy.
+   - Top score: 0.5671. Citations: pages 3, 2, 7.
+
+6. Q: What is the minimum age required to use the Service?
+   - A: "I cannot find the minimum age required to use the Service in the provided
+     document."
+   - Top score: 0.5186 (gate passed, LLM was called). Citations: pages 2, 6, 3.
+   - Honest note: the document does state "You represent that you are over the age
+     of 18" on page 2, but that exact sentence was not present in the three
+     retrieved chunks, so the context-only prompt made the model decline rather
+     than answer from outside knowledge. This shows the second-layer prompt guard
+     working, and it is a genuine retrieval limitation: a fact can be in the
+     document but miss the top-3 retrieval window.
+
+### Unanswerable (score below threshold, the gate fires, LLM is not called)
+
+7. Q: What is the capital city of Japan?
+   - A: "I couldn't find this in the document." Top score: 0.3919.
+
+8. Q: Who won the FIFA World Cup in 2018?
+   - A: "I couldn't find this in the document." Top score: 0.3905.
+
+9. Q: What is the boiling point of mercury?
+   - A: "I couldn't find this in the document." Top score: 0.3836.
+
+The answerable scores (0.4876 to 0.5671) sit above the threshold and the
+unanswerable scores (0.3836 to 0.3919) sit below it, a clean separation around the
+0.45 gate on this document.

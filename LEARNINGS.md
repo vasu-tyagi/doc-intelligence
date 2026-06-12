@@ -270,6 +270,45 @@ Gemini Flash answer grounded in context with page citations, and the canned
 response for off-document questions. The developer will run the browser flow and
 tune against more documents before finalizing.
 
+## Frontend Error Handling And The Transient 503
+
+The free tier returns transient 503s. During a live end-to-end run the Gemini Flash
+call raised `ServerError: 503 UNAVAILABLE` ("This model is currently experiencing
+high demand"), and the google-genai SDK retried it automatically (tenacity-based
+retry) so the query still returned 200. So most transient 503s are absorbed below
+the app and never reach the user.
+
+The frontend maps any failed request to a friendly inline notice and never shows a
+raw error or stack trace: 503 and 429 map to "The model is busy right now, please
+try again in a moment."; 4xx responses show the backend's own friendly message
+(for example "Only PDF files are supported."); network failures and invalid JSON
+map to "Something went wrong, please try again." Notices clear on the next action.
+The Ask button is disabled in flight to block double-submits, and the upload button
+shows an "Indexing..." state.
+
+Honest scope note: the backend does not yet translate an exhausted-retry Gemini 503
+into an HTTP 503, so if retries are exhausted the endpoint returns 500 and the
+frontend shows the generic message rather than the "model is busy" one. The "busy"
+message is wired and ready; making it reliably reachable would need a small
+try/except in `/query`. That was left out of the styling pass on purpose.
+
+## Documentation Run: A Real Retrieval Miss Worth Being Honest About
+
+While capturing real sample questions for the docs, one answerable question
+exposed a genuine limitation. "What is the minimum age required to use the
+Service?" scored 0.5186 (above the 0.45 gate, so the LLM was called), but the
+answer came back as "I cannot find the minimum age... in the provided document."
+The document does state "You represent that you are over the age of 18" on page 2,
+but that exact sentence was not inside the three retrieved chunks. The context-only
+system prompt then correctly made the model decline rather than answer from outside
+knowledge.
+
+Two takeaways: the second layer (the prompt guard) works even when the score gate
+passes, and a fact can be present in the document yet miss the top-3 retrieval
+window. This is an honest limitation of fixed top-k retrieval with this chunking,
+not a bug. The hierarchical splitter noted as a future refinement, or a larger
+top-k, would reduce these misses.
+
 ## What The Agent Generated
 
 Code and autonomous choices produced by the agent, to be reviewed and understood
@@ -298,16 +337,25 @@ before the demo:
   retrieved chunk IDs, unknown flag, latency_ms, top_score). `answer_query` logs
   once per query for both paths, so gated "I don't know" queries are recorded with
   their retrieved chunk IDs even though the LLM is not called.
-- The static frontend (`static/index.html`): single page, vanilla JS, two-step
-  card layout (upload with route toggle, then ask). Question input and Ask button
-  start disabled and are enabled only after a successful upload; the gated
-  "I couldn't find this in the document" answer renders in a distinct amber style
-  with no citation tags; answered queries show page + chunk-id citation tags and
-  the top similarity score. One frontend test assertion was over-literal (expected
+- The static frontend (`static/index.html`): single page, vanilla JS/CSS, dark
+  theme with a widescreen two-column layout (controls on the left, answer panel on
+  the right). Question input and Ask button start disabled and are enabled only
+  after a successful upload; the gated "I couldn't find this in the document"
+  answer renders in a distinct amber style with no citation tags; answered queries
+  show page + chunk-id citation tags and the top similarity score. Loading state
+  shows animated dots and "Searching the document..." with the Ask button disabled
+  to block double-submit; the upload button shows an "Indexing..." state. Any
+  failed request maps to a friendly inline notice (503/429 -> "model is busy",
+  4xx -> the backend's own message, everything else -> generic), never a raw
+  error. One frontend test assertion was over-literal (expected
   `accept=".pdf"` exactly; the page uses the more robust
   `accept=".pdf,application/pdf"`) and was loosened to match the intent.
 - Serving the page (`app/main.py` `GET /` via `FileResponse`) and the end-to-end
   wiring of the demo path.
+- The project documentation drafts: `README.md`, `DEMO_SCRIPT.md`, the real-run
+  sample questions and answers in `TEST_CASES.md`, and this `LEARNINGS.md`. The
+  sample Q&A and all score numbers come from real runs against the sample document,
+  not invented.
 - The complex route's design: OpenDataLoader via the `convert(...)` text API with
   a page-number separator, the lazy-import isolation seam, and the PyMuPDF
   fallback returning the same shape.
@@ -341,3 +389,10 @@ Decisions the developer made and owns:
   minimal real extraction, and if any of that failed, stop and rely on the PyMuPDF
   fallback rather than chase a Java install. (It ended up working, so OpenDataLoader
   is the active complex route.)
+- Setting the score threshold to `0.45` after reviewing the real tuning data: the
+  center of the gap between the answerable cluster (0.4948-0.5413) and the
+  unanswerable cluster (0.3931-0.4153), chosen for margin against both false
+  rejects and false accepts.
+- Gathering a wider tuning pass (five answerable, five unanswerable) on the real
+  document before fixing the threshold, and requiring the dark-mode UI and
+  friendly error handling.
