@@ -8,7 +8,7 @@ A demo app: upload a PDF, ask questions, get answers with page citations, and a 
 - LlamaIndex as the backbone for ingestion, chunking, embedding, vector store, query.
 - Gemini (free tier) for BOTH the LLM and embeddings. One provider, one API key.
   - LLM: latest Gemini Flash model.
-  - Embeddings: Gemini text-embedding-004.
+  - Embeddings: Gemini gemini-embedding-001. (Changed from the originally specified text-embedding-004, which returns 404 on the live API for this key; gemini-embedding-001 is verified working on the free tier. Similarity scores depend on this model, so the Task 12 threshold must be tuned against it.)
   - Key in .env as GEMINI_API_KEY, never committed.
 - ChromaDB for vector storage, metadata stored inline (no separate metadata DB).
 
@@ -18,7 +18,7 @@ A demo app: upload a PDF, ask questions, get answers with page citations, and a 
    - Route 1 (default): LlamaIndex's built-in PDF reader.
    - Route 2 (complex PDFs): OpenDataLoader (simple local mode). OpenDataLoader is an ISOLATED, REMOVABLE module. If its Java/dependency setup fails, fall back to PyMuPDF without changing the rest of the system.
 3. Chunk with LlamaIndex SentenceSplitter, chunk_size=800, chunk_overlap=100, preserving page number in each chunk's metadata.
-4. Embed chunks with Gemini text-embedding-004.
+4. Embed chunks with Gemini gemini-embedding-001 (see note above; replaced text-embedding-004).
 5. Store in ChromaDB with metadata (page number, source, chunk id).
 6. Query: retrieve top 3 chunks by similarity.
 7. "I don't know" logic (PRIMARY = retrieval score gate):

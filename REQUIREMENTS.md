@@ -9,7 +9,7 @@
 5. The complex-PDF extraction route must call OpenDataLoader from an isolated local module. If OpenDataLoader or its Java dependencies fail, that route must fall back to PyMuPDF without changing the rest of the pipeline.
 6. The ingestion pipeline must use LlamaIndex SentenceSplitter with `chunk_size=800` and `chunk_overlap=100`.
 7. Every chunk must preserve metadata inline, including page number, source, and chunk id. If a chunk crosses a page boundary, its `page_number` must be the page where the chunk starts.
-8. Embeddings must use Gemini `text-embedding-004` through the same `GEMINI_API_KEY` used for the LLM.
+8. Embeddings must use Gemini `gemini-embedding-001` through the same `GEMINI_API_KEY` used for the LLM. (Originally specified as `text-embedding-004`, which returns 404 on the live API for this key; `gemini-embedding-001` is verified working on the free tier.)
 9. Vector storage must use ChromaDB with metadata stored inline and no separate metadata database.
 10. Querying must retrieve the top 3 chunks, apply a retrieval score gate before calling the LLM, return a canned "I couldn't find this in the document" answer when the top score is below the tuned threshold, and otherwise answer with page citation and source chunk. The score threshold must be a single configurable value in `app/config.py`.
 
