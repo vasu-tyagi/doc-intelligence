@@ -8,7 +8,8 @@ from app.extraction.base import Extractor, ExtractionError
 from app.extraction.llama_pdf import LlamaPDFExtractor
 from app.extraction.opendataloader_pdf import OpenDataLoaderExtractor
 from app.ingestion import build_embed_model, chunk_pages, index_nodes
-from app.models import UploadResponse
+from app.models import QueryAnswer, QueryRequest, UploadResponse
+from app.query import answer_query, build_llm
 from app.state import session
 
 app = FastAPI(title="AI Document Intelligence")
@@ -24,6 +25,12 @@ def get_embed_model() -> BaseEmbedding:
     """Embedding model dependency. Overridden in tests with a fake so uploads do
     not call Gemini."""
     return build_embed_model()
+
+
+def get_llm():
+    """Gemini Flash LLM dependency. Overridden in tests with a fake so queries do
+    not call Gemini."""
+    return build_llm()
 
 
 @app.get("/health")
@@ -74,4 +81,22 @@ def upload(
         route=route,
         pages=len(pages),
         chunk_count=len(nodes),
+    )
+
+
+@app.post("/query", response_model=QueryAnswer)
+def query(req: QueryRequest, llm=Depends(get_llm)) -> QueryAnswer:
+    if not session.has_document():
+        raise HTTPException(status_code=400, detail="Upload a document first.")
+
+    result = answer_query(req.question, index=session.index, llm=llm)
+
+    return QueryAnswer(
+        answer=result.answer,
+        is_unknown=result.is_unknown,
+        top_score=result.top_score,
+        citations=[
+            {"page_number": c.page_number, "chunk_id": c.chunk_id} for c in result.citations
+        ],
+        chunk_ids=result.chunk_ids,
     )

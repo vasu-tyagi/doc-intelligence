@@ -197,6 +197,33 @@ rewrote the test to assert that re-indexing replaces the prior document. Tests
 that need isolation pass distinct collection names. Added a `filterwarnings` entry
 for the benign opentelemetry `SelectableGroups` deprecation that chromadb pulls in.
 
+## Task 9: Query Service
+
+### Verified retrieval score orientation before building the gate
+The score gate's correctness depends on what the retrieval score means. Probed the
+real embedding + ChromaDB path: scores are oriented higher = more similar (Eiffel
+question 0.557 > unrelated 0.424 against an Eiffel chunk). So the gate
+`top_score < threshold -> "I don't know"` is correctly oriented. The gate is
+applied BEFORE any LLM call; the context-only system prompt is the documented
+second layer, not the primary mechanism.
+
+### Smoke check shows the default 0.5 threshold is miscalibrated for gemini-embedding-001
+Real-embedding retrieval over a 3-topic document (LLM mocked), threshold 0.5:
+
+```
+top_score=0.5289  ANSWER   How tall is the Eiffel Tower?        (in-doc, correct)
+top_score=0.4695  UNKNOWN  How long is the Great Wall of China? (in-doc, WRONG)
+top_score=0.3880  UNKNOWN  boiling point of mercury in kelvin   (off-doc, correct)
+```
+
+The gate mechanism is correct (the mocked LLM was called exactly once, only for
+the passing question), but 0.5 is too high: it rejected a genuine in-document
+question scoring 0.4695. With gemini-embedding-001, in-document top scores here
+cluster around 0.47-0.53 and off-document around 0.39, so the threshold should sit
+near 0.42-0.46. Did NOT change the threshold now; Task 12 tunes it with the proper
+procedure and records the chosen value and score ranges. This is direct evidence
+for why the threshold must be tuned per embedding model.
+
 ## What The Agent Generated
 
 Code and autonomous choices produced by the agent, to be reviewed and understood
@@ -216,6 +243,10 @@ before the demo:
   and `app/state.py` (session singleton). Uses a `get_embed_model` FastAPI
   dependency so tests inject a fake embedding while real extraction, chunking and
   Chroma storage run for real.
+- The query service (`app/query.py`): `retrieve`, the score gate, the context-only
+  Gemini Flash call, and `QueryResult` with citations. The `/query` endpoint uses
+  a `get_llm` dependency so tests inject a fake LLM and assert it is not called
+  when the gate fires. `retrieve_fn` is injectable so gate tests control scores.
 - The complex route's design: OpenDataLoader via the `convert(...)` text API with
   a page-number separator, the lazy-import isolation seam, and the PyMuPDF
   fallback returning the same shape.
