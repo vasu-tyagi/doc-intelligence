@@ -276,6 +276,14 @@ before the demo:
   retrieved chunk IDs, unknown flag, latency_ms, top_score). `answer_query` logs
   once per query for both paths, so gated "I don't know" queries are recorded with
   their retrieved chunk IDs even though the LLM is not called.
+- The static frontend (`static/index.html`): single page, vanilla JS, two-step
+  card layout (upload with route toggle, then ask). Question input and Ask button
+  start disabled and are enabled only after a successful upload; the gated
+  "I couldn't find this in the document" answer renders in a distinct amber style
+  with no citation tags; answered queries show page + chunk-id citation tags and
+  the top similarity score. One frontend test assertion was over-literal (expected
+  `accept=".pdf"` exactly; the page uses the more robust
+  `accept=".pdf,application/pdf"`) and was loosened to match the intent.
 - The complex route's design: OpenDataLoader via the `convert(...)` text API with
   a page-number separator, the lazy-import isolation seam, and the PyMuPDF
   fallback returning the same shape.

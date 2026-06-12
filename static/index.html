@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Document Intelligence</title>
+<style>
+  :root {
+    --bg: #f6f7f9;
+    --card: #ffffff;
+    --ink: #1c2430;
+    --muted: #5b6675;
+    --line: #e3e7ec;
+    --accent: #2257d6;
+    --accent-ink: #ffffff;
+    --ok: #1b7f4d;
+    --warn: #b3261e;
+    --unknown-bg: #fdf3e7;
+    --unknown-ink: #8a5a13;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { margin-bottom: 24px; }
+  h1 { font-size: 1.45rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 0.95rem; margin: 0; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .card h2 {
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 14px;
+  }
+  label { display: block; font-size: 0.9rem; margin-bottom: 6px; color: var(--muted); }
+  input[type="file"] {
+    width: 100%;
+    padding: 10px;
+    border: 1px dashed var(--line);
+    border-radius: 8px;
+    background: var(--bg);
+  }
+  .routes { display: flex; gap: 18px; margin: 14px 0; flex-wrap: wrap; }
+  .routes label {
+    display: flex; align-items: center; gap: 7px;
+    margin: 0; color: var(--ink); font-size: 0.92rem; cursor: pointer;
+  }
+  .hint { font-size: 0.8rem; color: var(--muted); }
+  button {
+    font: inherit;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border: 0;
+    border-radius: 8px;
+    padding: 10px 18px;
+    cursor: pointer;
+  }
+  button:disabled { background: #aebdd8; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; }
+  .row input[type="text"] {
+    flex: 1;
+    font: inherit;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .row input[type="text"]:disabled { background: var(--bg); color: var(--muted); }
+  .status { margin-top: 12px; font-size: 0.9rem; min-height: 1.3em; }
+  .status.ok { color: var(--ok); }
+  .status.err { color: var(--warn); }
+  #answer-area { display: none; }
+  #answer-area.visible { display: block; }
+  .answer-text { white-space: pre-wrap; margin: 0 0 14px; }
+  .unknown {
+    background: var(--unknown-bg);
+    color: var(--unknown-ink);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  #citations { border-top: 1px solid var(--line); padding-top: 12px; }
+  #citations:empty { display: none; border: 0; padding: 0; }
+  .cite {
+    display: inline-block;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 0.8rem;
+    color: var(--muted);
+    padding: 3px 9px;
+    margin: 0 6px 6px 0;
+  }
+  .cite b { color: var(--ink); }
+  .score { font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
+  .spin { opacity: 0.65; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>AI Document Intelligence</h1>
+    <p class="sub">Upload a PDF, then ask questions. Answers cite the page they came from.</p>
+  </header>
+
+  <section class="card">
+    <h2>1 &middot; Upload a document</h2>
+    <label for="pdf-input">PDF file</label>
+    <input id="pdf-input" type="file" accept=".pdf,application/pdf">
+    <div class="routes" role="radiogroup" aria-label="Extraction route">
+      <label><input type="radio" name="route" value="llama" checked> Standard (LlamaIndex)</label>
+      <label><input type="radio" name="route" value="opendataloader"> Complex PDFs (OpenDataLoader)</label>
+    </div>
+    <p class="hint">Use the complex route for PDFs with heavy tables or unusual layout. It falls back automatically if unavailable.</p>
+    <button id="upload-button" type="button">Upload &amp; index</button>
+    <div id="upload-status" class="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card">
+    <h2>2 &middot; Ask a question</h2>
+    <div class="row">
+      <input id="question-input" type="text" placeholder="Upload a document first&hellip;" disabled>
+      <button id="ask-button" type="button" disabled>Ask</button>
+    </div>
+    <div id="query-status" class="status" aria-live="polite"></div>
+  </section>
+
+  <section class="card" id="answer-area" aria-live="polite">
+    <h2>Answer</h2>
+    <p class="answer-text" id="answer-text"></p>
+    <div id="citations"></div>
+    <div class="score" id="score-line"></div>
+  </section>
+</div>
+
+<script>
+  const pdfInput = document.getElementById("pdf-input");
+  const uploadButton = document.getElementById("upload-button");
+  const uploadStatus = document.getElementById("upload-status");
+  const questionInput = document.getElementById("question-input");
+  const askButton = document.getElementById("ask-button");
+  const queryStatus = document.getElementById("query-status");
+  const answerArea = document.getElementById("answer-area");
+  const answerText = document.getElementById("answer-text");
+  const citations = document.getElementById("citations");
+  const scoreLine = document.getElementById("score-line");
+
+  function setStatus(el, message, kind) {
+    el.textContent = message;
+    el.className = "status" + (kind ? " " + kind : "");
+  }
+
+  function enableQuestions(filename) {
+    questionInput.disabled = false;
+    askButton.disabled = false;
+    questionInput.placeholder = "Ask something about " + filename + "…";
+    questionInput.focus();
+  }
+
+  uploadButton.addEventListener("click", async () => {
+    const file = pdfInput.files[0];
+    if (!file) {
+      setStatus(uploadStatus, "Choose a PDF file first.", "err");
+      return;
+    }
+    const route = document.querySelector('input[name="route"]:checked').value;
+    const form = new FormData();
+    form.append("file", file);
+    form.append("route", route);
+
+    uploadButton.disabled = true;
+    setStatus(uploadStatus, "Uploading and indexing…", "spin");
+    try {
+      const resp = await fetch("/upload", { method: "POST", body: form });
+      const body = await resp.json();
+      if (!resp.ok) throw new Error(body.detail || "Upload failed.");
+      setStatus(uploadStatus,
+        "Indexed " + body.filename + ": " + body.pages + " pages, " +
+        body.chunk_count + " chunks (route: " + body.route + ").", "ok");
+      enableQuestions(body.filename);
+    } catch (err) {
+      setStatus(uploadStatus, err.message, "err");
+    } finally {
+      uploadButton.disabled = false;
+    }
+  });
+
+  async function ask() {
+    const question = questionInput.value.trim();
+    if (!question) return;
+
+    askButton.disabled = true;
+    setStatus(queryStatus, "Searching the document…", "spin");
+    answerArea.classList.remove("visible");
+    try {
+      const resp = await fetch("/query", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question })
+      });
+      const body = await resp.json();
+      if (!resp.ok) throw new Error(body.detail || "Query failed.");
+
+      setStatus(queryStatus, "");
+      answerText.textContent = body.answer;
+      answerText.className = "answer-text" + (body.is_unknown ? " unknown" : "");
+      citations.innerHTML = "";
+      if (!body.is_unknown) {
+        for (const c of body.citations) {
+          const tag = document.createElement("span");
+          tag.className = "cite";
+          tag.innerHTML = "<b>p. " + c.page_number + "</b> &middot; " + c.chunk_id;
+          citations.appendChild(tag);
+        }
+      }
+      scoreLine.textContent = body.top_score === null
+        ? "No relevant passages retrieved."
+        : "Top similarity score: " + body.top_score.toFixed(4);
+      answerArea.classList.add("visible");
+    } catch (err) {
+      setStatus(queryStatus, err.message, "err");
+    } finally {
+      askButton.disabled = false;
+    }
+  }
+
+  askButton.addEventListener("click", ask);
+  questionInput.addEventListener("keydown", (e) => { if (e.key === "Enter") ask(); });
+</script>
+</body>
+</html>
