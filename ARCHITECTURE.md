@@ -10,7 +10,7 @@ This app is a local demo RAG system over uploaded PDFs. It uses FastAPI for back
 - FastAPI backend: serves the frontend, accepts uploads, runs ingestion, accepts queries, and returns JSON responses.
 - Extraction layer: exposes one stable interface for PDF-to-page-text extraction.
 - LlamaIndex ingestion pipeline: converts page text to nodes, chunks with SentenceSplitter, and passes chunks to embedding and vector storage.
-- Gemini provider layer: configures Gemini Flash for answers and Gemini `gemini-embedding-001` for embeddings using `GEMINI_API_KEY`. (Embeddings changed from the originally specified `text-embedding-004`, which returns 404 on the live API for this key; `gemini-embedding-001` is verified working on the free tier.)
+- Gemini provider layer: configures Gemini Flash (`gemini-3.5-flash`) for answers and Gemini `gemini-embedding-001` for embeddings using `GEMINI_API_KEY`. (Embeddings changed from the originally specified `text-embedding-004`, which returns 404 on the live API for this key; `gemini-embedding-001` is verified working on the free tier.)
 - ChromaDB vector store: stores embeddings and inline metadata such as page number, source, chunk id, and extraction route.
 - Query service: retrieves top 3 chunks, applies the score gate, calls the LLM only when retrieval confidence is high enough, and formats citations.
 - Query logger: writes user query, retrieved chunk IDs, unknown-answer flag, latency from query to answer, and top retrieval similarity score to a log file.

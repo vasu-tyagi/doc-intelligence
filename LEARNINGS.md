@@ -86,8 +86,10 @@ The plan said "centralized settings" without naming a mechanism. Used
 `GEMINI_API_KEY` loads from the environment or `.env`. Specific choices:
 
 - `llm_model = "gemini-2.5-flash"`. CLAUDE.md fixes the LLM as the "latest Gemini
-  Flash model" without naming a version. Picked the current Flash id and isolated
-  it in one setting so updating it is a one-line change, as the plan requires.
+  Flash model" without naming a version. Picked a Flash id and isolated it in one
+  setting so updating it is a one-line change, as the plan requires. (Later
+  corrected to `gemini-3.5-flash`, the current free-tier Flash; that is the value
+  in use everywhere now.)
 - `score_threshold = 0.5`. A deliberate placeholder. The plan tunes this in Task 12
   from logged similarity scores; it is read from this single setting in Task 9.
 - `gemini_api_key` defaults to `""` so config import does not fail without a key,

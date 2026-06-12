@@ -75,6 +75,22 @@ def test_score_equal_to_threshold_passes_the_gate():
     llm.chat.assert_called_once()
 
 
+def test_not_found_style_answer_suppresses_citations():
+    # The score gate PASSED (0.80), so the LLM was called, but the model reports it
+    # cannot find the answer in the retrieved context. Citing those chunks would be
+    # incoherent, so citations are suppressed. This is cosmetic: is_unknown stays
+    # False (the gate, not this string check, is the primary unknown-answer mechanism).
+    results = [_result(0.80, page=2, chunk_id="c1"), _result(0.70, page=3, chunk_id="c2")]
+    llm = _llm_returning("I cannot find the minimum age in the provided document.")
+
+    res = answer_query("q", index=object(), llm=llm, retrieve_fn=lambda q, i: results)
+
+    assert res.is_unknown is False
+    assert res.citations == []
+    assert res.chunk_ids == []
+    llm.chat.assert_called_once()
+
+
 def test_citations_cover_all_retrieved_chunks():
     results = [
         _result(0.70, page=1, chunk_id="a"),

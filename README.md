@@ -90,9 +90,11 @@ venv/bin/python -m pytest
 
 - Storage is session-local and in memory. A new upload replaces the previous
   document, and nothing is persisted beyond the running process.
-- The embedding model is `gemini-embedding-001`. The originally specified
-  `text-embedding-004` is not available on the current API key (it returns 404),
-  so the app uses the verified-working `gemini-embedding-001`.
+- The LLM is Gemini Flash (`gemini-3.5-flash`) and the embedding model is
+  `gemini-embedding-001`. The originally specified `text-embedding-004` is not
+  available on the current API key (it returns 404), so the app uses the
+  verified-working `gemini-embedding-001`. Both model names live in
+  `app/config.py`.
 - The retrieval score threshold (`score_threshold` in `app/config.py`) is
   corpus-dependent. Cosine similarity scores are not calibrated, so the threshold
   must be re-tuned for a different document set or embedding model.

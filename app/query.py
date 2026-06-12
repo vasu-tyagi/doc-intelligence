@@ -20,6 +20,27 @@ from app.logging_config import log_query_record
 
 UNKNOWN_ANSWER = "I couldn't find this in the document."
 
+# Phrases that signal the model declined to answer from the provided context.
+# Kept small and specific (tied to "find / locate / answer / in the document") to
+# avoid false positives on legitimate answers that happen to contain a negation.
+# See `_is_not_found_answer` for how this is used.
+_NOT_FOUND_MARKERS = (
+    "cannot find",
+    "can't find",
+    "could not find",
+    "couldn't find",
+    "unable to find",
+    "could not be found",
+    "cannot locate",
+    "could not locate",
+    "unable to locate",
+    "cannot answer",
+    "is not in the document",
+    "is not in the provided context",
+    "not contained in the document",
+    "not contained in the provided context",
+)
+
 SYSTEM_PROMPT = (
     "You are a document question-answering assistant. Answer the user's question "
     "using ONLY the provided context from the document. If the answer is not "
@@ -59,6 +80,12 @@ def _top_score(results: list[NodeWithScore]) -> Optional[float]:
     return results[0].score
 
 
+def _is_not_found_answer(answer: str) -> bool:
+    """True if the LLM answer reads as a "could not find it in the context" reply."""
+    text = answer.lower()
+    return any(marker in text for marker in _NOT_FOUND_MARKERS)
+
+
 def answer_query(
     question: str,
     index,
@@ -88,12 +115,25 @@ def answer_query(
         ]
         llm = llm or build_llm()
         response = llm.chat(messages)
+        answer = response.message.content
         citations = [
             Citation(r.node.metadata.get("page_number"), r.node.metadata.get("chunk_id"))
             for r in results
         ]
+
+        # Presentation-layer cleanup, NOT a primary "I don't know" mechanism.
+        # The primary gate remains the upstream score threshold above. This is a
+        # cosmetic fix for the case where the score gate passed but retrieval did
+        # not actually surface the answer, so the model (per its context-only
+        # prompt) says it cannot find it. Citing chunks that did not contain the
+        # answer is incoherent, so suppress the citations. is_unknown stays False:
+        # the string is never used to decide the unknown-answer result. A missed
+        # match here only risks a stray citation, never a wrong answer.
+        if _is_not_found_answer(answer):
+            citations = []
+
         result = QueryResult(
-            response.message.content,
+            answer,
             False,
             top_score,
             citations,
