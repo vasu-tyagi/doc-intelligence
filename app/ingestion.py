@@ -84,7 +84,7 @@ def chunk_pages(pages: list[PageText]) -> list[TextNode]:
 
 
 def build_embed_model() -> GoogleGenAIEmbedding:
-    """Gemini embeddings (text-embedding-004) using the key from settings/.env."""
+    """Gemini embeddings (gemini-embedding-001) using the key from settings/.env."""
     return GoogleGenAIEmbedding(
         model_name=settings.embedding_model,
         api_key=settings.gemini_api_key,

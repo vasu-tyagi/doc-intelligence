@@ -39,7 +39,7 @@ Build a local FastAPI demo app that uploads PDFs, indexes them with LlamaIndex, 
 ### Task 2: Configuration
 
 - Add centralized settings for Gemini model names, chunk size, chunk overlap, top-k retrieval, score threshold, Chroma collection name, upload directory, and log file path.
-- Add tests that assert chunk size is 800, chunk overlap is 100, retrieval top-k is 3, and embedding model is `text-embedding-004`.
+- Add tests that assert chunk size is 800, chunk overlap is 100, retrieval top-k is 3, and embedding model is `gemini-embedding-001` (originally `text-embedding-004`, which is not available on this API key).
 - Keep the latest Gemini Flash model name in one setting so it can be updated without touching query logic.
 
 ### Task 3: Extraction Interface
@@ -74,7 +74,7 @@ Build a local FastAPI demo app that uploads PDFs, indexes them with LlamaIndex, 
 
 ### Task 7: Gemini Embeddings And ChromaDB Storage
 
-- Configure Gemini embeddings with `text-embedding-004`.
+- Configure Gemini embeddings with `gemini-embedding-001` (originally `text-embedding-004`, which is not available on this API key).
 - Store chunks in ChromaDB with inline metadata.
 - Keep storage session-local.
 - Add tests that use fakes or mocks for embedding calls.
