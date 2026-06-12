@@ -31,9 +31,14 @@ class Settings(BaseSettings):
     # Retrieval.
     top_k: int = 3
 
-    # Primary "I don't know" gate. Placeholder default; tuned in Task 12 against
-    # logged similarity scores. Read from this single setting in app/query.py.
-    score_threshold: float = 0.5
+    # Primary "I don't know" gate. Read from this single setting in app/query.py.
+    # Tuned against real gemini-embedding-001 scores on the sample document:
+    # answerable questions clustered 0.4948-0.5413, unanswerable 0.3931-0.4153,
+    # a clean gap with no overlap. 0.45 is the center of that gap, giving margin
+    # against both false rejects and false accepts for untested questions.
+    # Corpus-dependent: cosine scores are not calibrated, so re-tune for a
+    # different document set.
+    score_threshold: float = 0.45
 
     # Storage and logging.
     chroma_collection_name: str = "documents"

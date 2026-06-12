@@ -97,6 +97,8 @@ The query service retrieves the top 3 chunks by similarity. Before calling Gemin
 
 Similarity scores are not calibrated. The threshold is corpus-dependent and should be recalibrated for each document set by observing logged score distributions for answerable and unanswerable questions.
 
+The threshold is currently set to `0.45`. It was tuned against real `gemini-embedding-001` scores on the sample document (a 9-page Terms and Conditions template): five answerable questions clustered at 0.4948-0.5413 and five unanswerable questions at 0.3931-0.4153, a clean gap with no overlap. `0.45` is the center of that gap, chosen to give margin against both false rejects of real questions and false accepts of off-document questions. Because cosine scores are not calibrated, this value is specific to this embedding model and document set and must be re-tuned for a different corpus.
+
 If the top score is below threshold:
 
 - Do not call the LLM.

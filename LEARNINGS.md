@@ -224,6 +224,30 @@ near 0.42-0.46. Did NOT change the threshold now; Task 12 tunes it with the prop
 procedure and records the chosen value and score ranges. This is direct evidence
 for why the threshold must be tuned per embedding model.
 
+## Task 12 (early): Score Threshold Tuned To 0.45
+
+Tuned the primary "I don't know" gate against real `gemini-embedding-001` scores
+on the uploaded sample document (a 9-page Terms and Conditions template, 7 chunks).
+Ran five clearly-answerable and five clearly-unanswerable questions and recorded
+each question's top retrieval similarity score:
+
+- Answerable (in-document): 0.4948, 0.5183, 0.5413, 0.5030, 0.5239
+  -> cluster 0.4948-0.5413
+- Unanswerable (off-document): 0.4153, 0.3940, 0.3931, 0.4145, 0.4134
+  -> cluster 0.3931-0.4153
+
+The two clusters are cleanly separated with no overlap (gap 0.4153 to 0.4948). Set
+`score_threshold = 0.45`, the center of that gap, so there is margin against both
+error types: false rejects of real questions and false accepts of off-document
+questions, allowing for score variation in untested questions and documents.
+
+Important caveat: this is corpus-dependent. Cosine similarity scores from the
+embedding model are not calibrated to an absolute scale, so the threshold would
+need re-tuning for a different document set (and it is already specific to
+`gemini-embedding-001`; a different embedding model would shift the scores again).
+This also retired the earlier finding that the 0.5 default was too high: 0.5 would
+have rejected the answerable "Affiliate" question (0.4948).
+
 ## What The Agent Generated
 
 Code and autonomous choices produced by the agent, to be reviewed and understood

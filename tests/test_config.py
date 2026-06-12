@@ -26,9 +26,11 @@ def test_llm_model_is_a_single_nonempty_setting():
     assert settings.llm_model != ""
 
 
-def test_score_threshold_is_a_configurable_float():
-    # Primary "I don't know" gate. Tuned in Task 12, read from this one place.
+def test_score_threshold_is_tuned_to_0_45():
+    # Primary "I don't know" gate, read from this one place. Tuned against real
+    # gemini-embedding-001 scores (center of the answerable/unanswerable gap).
     assert isinstance(settings.score_threshold, float)
+    assert settings.score_threshold == 0.45
 
 
 def test_storage_and_logging_settings_exist():
