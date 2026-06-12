@@ -96,14 +96,52 @@ The plan said "centralized settings" without naming a mechanism. Used
 
 Nothing broke in Task 2.
 
+## Task 5: Complex Extraction Route With Fallback
+
+### OpenDataLoader installed and ran successfully on this Fedora machine
+The setup was time-boxed because OpenDataLoader needs Java and might not run on
+Fedora. What actually happened:
+
+- Java check: OpenJDK 25 JRE is present (`java -version` works), `JAVA_HOME` unset,
+  no `javac` (JRE only, which is enough since the tool ships a prebuilt jar).
+- `pip install opendataloader-pdf` succeeded (version 2.4.7, a 22.6 MB wheel that
+  bundles the jar). No source build, no Java compiler needed.
+- A minimal real extraction worked. The package's current API is
+  `convert(input_path, output_dir=..., format="text", text_page_separator=...)`.
+  Using a separator of `\n<<<ODL-PAGE %page-number%>>>\n`, it wrote a `.txt` with
+  per-page markers and correct page numbers, which the route parses back into
+  `PageText` records.
+
+So OpenDataLoader is the real complex route here, no fallback needed on this
+machine. One API gotcha: `to_stdout=True` writes to the real stdout file
+descriptor of the Java subprocess, so Python's `contextlib.redirect_stdout` does
+not capture it. Switched to `output_dir` plus reading the produced `.txt` file,
+which is reliable.
+
+### PyMuPDF fallback covers the case where OpenDataLoader cannot run
+Per the isolation requirement, `OpenDataLoaderExtractor.extract` catches any
+failure from the OpenDataLoader path (missing package, missing Java,
+`CalledProcessError`, or empty output) and falls back to `_extract_with_pymupdf`,
+which returns the same `PageText` shape with `route="pymupdf"`. The OpenDataLoader
+call is imported lazily inside `_convert`, so the module stays importable and the
+app keeps running even if the package is removed. Tests cover success (mocked Java
+boundary), failure-to-fallback (mocked), the fallback empty-text error, and a
+guarded real run that actually executes Java and is skipped where it is
+unavailable. Added `opendataloader-pdf` to `requirements.txt` with a note that it
+is optional and falls back to PyMuPDF.
+
 ## What The Agent Generated
 
 Code and autonomous choices produced by the agent, to be reviewed and understood
 before the demo:
 
 - All scaffolding and code so far: `app/__init__.py`, `app/main.py` (`/health`),
-  `app/config.py`, `tests/test_health.py`, `tests/test_config.py`, `pytest.ini`,
-  `requirements.txt`, `.env.example`.
+  `app/config.py`, the extraction package (`base.py`, `llama_pdf.py`,
+  `opendataloader_pdf.py`), the tests, `pytest.ini`, `requirements.txt`,
+  `.env.example`.
+- The complex route's design: OpenDataLoader via the `convert(...)` text API with
+  a page-number separator, the lazy-import isolation seam, and the PyMuPDF
+  fallback returning the same shape.
 - The decision to rebuild the venv on Python 3.11 (done proactively, then reported).
 - The `pytest.ini` warning filter and its two-attempt fix.
 - The recommendation to move off the EOL `google-generativeai` SDK (surfaced as a
@@ -126,3 +164,7 @@ Decisions the developer made and owns:
   the EOL warning.
 - Installing the full `requirements.txt` up front and verifying every import,
   rather than deferring the heavy dependencies.
+- Time-boxing the OpenDataLoader/Java setup: probe for Java, attempt install and a
+  minimal real extraction, and if any of that failed, stop and rely on the PyMuPDF
+  fallback rather than chase a Java install. (It ended up working, so OpenDataLoader
+  is the active complex route.)

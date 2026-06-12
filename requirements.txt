@@ -13,7 +13,11 @@ llama-index-vector-stores-chroma
 # Vector store
 chromadb
 
-# PDF fallback extraction
+# Complex-PDF route (isolated, removable). Bundles a Java tool; needs a JRE at
+# runtime. If Java/the package is unavailable it falls back to PyMuPDF.
+opendataloader-pdf
+
+# PDF fallback extraction (also the OpenDataLoader fallback)
 pymupdf
 
 # Config
