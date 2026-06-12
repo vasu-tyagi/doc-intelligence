@@ -248,6 +248,28 @@ need re-tuning for a different document set (and it is already specific to
 This also retired the earlier finding that the 0.5 default was too high: 0.5 would
 have rejected the answerable "Affiliate" question (0.4948).
 
+## Task 12: Serve The Page And End-To-End Confirmation
+
+FastAPI serves `static/index.html` at `/` via a `FileResponse` (assets are inlined
+so no `StaticFiles` mount is needed). Ran the first real end-to-end pass through
+`TestClient` with no mocks, which is also the first time the Gemini Flash LLM
+(`gemini-3.5-flash`) was actually called:
+
+```
+GET /        -> 200 (page served)
+POST /upload -> 200 test.pdf: 9 pages, 7 chunks (real gemini-embedding-001)
+ANSWERABLE   -> is_unknown=False top_score=0.5407
+   answer: "...at least 30 days' notice will be provided before material changes..."
+   citations: pages 9, 7, 3
+UNANSWERABLE -> is_unknown=True  top_score=0.3938  (gated, canned answer, no LLM)
+```
+
+Confirms the whole demo path: page, upload + real embeddings + storage, retrieval,
+the 0.45 score gate (answerable 0.5407 passed, unanswerable 0.3938 gated), the real
+Gemini Flash answer grounded in context with page citations, and the canned
+response for off-document questions. The developer will run the browser flow and
+tune against more documents before finalizing.
+
 ## What The Agent Generated
 
 Code and autonomous choices produced by the agent, to be reviewed and understood
@@ -284,6 +306,8 @@ before the demo:
   the top similarity score. One frontend test assertion was over-literal (expected
   `accept=".pdf"` exactly; the page uses the more robust
   `accept=".pdf,application/pdf"`) and was loosened to match the intent.
+- Serving the page (`app/main.py` `GET /` via `FileResponse`) and the end-to-end
+  wiring of the demo path.
 - The complex route's design: OpenDataLoader via the `convert(...)` text API with
   a page-number separator, the lazy-import isolation seam, and the PyMuPDF
   fallback returning the same shape.

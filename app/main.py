@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from llama_index.core.base.embeddings.base import BaseEmbedding
 
 from app.config import settings
@@ -17,6 +18,13 @@ app = FastAPI(title="AI Document Intelligence")
 
 # Send per-query records to the configured log file for the running server.
 configure_query_logging()
+
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+
+
+@app.get("/", include_in_schema=False)
+def index() -> FileResponse:
+    return FileResponse(STATIC_DIR / "index.html")
 
 # Extraction routes selectable from the UI. Default is the LlamaIndex reader.
 _EXTRACTORS: dict[str, type[Extractor]] = {
