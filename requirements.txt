@@ -1,0 +1,24 @@
+# Web framework and server
+fastapi
+uvicorn[standard]
+python-multipart
+
+# LlamaIndex backbone (ingestion, chunking, vector store, query)
+llama-index-core
+llama-index-readers-file
+llama-index-llms-gemini
+llama-index-embeddings-gemini
+llama-index-vector-stores-chroma
+
+# Vector store
+chromadb
+
+# PDF fallback extraction
+pymupdf
+
+# Config
+python-dotenv
+
+# Tests
+pytest
+httpx

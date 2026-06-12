@@ -113,6 +113,7 @@ Build a local FastAPI demo app that uploads PDFs, indexes them with LlamaIndex, 
 - Make the default route the LlamaIndex route.
 - Prevent or clearly handle questions before ingestion.
 - Add a basic browser-free test if practical by checking that the HTML contains required controls.
+- Make sure to keep ui ux design methodology in mind and build a good ui for user.
 
 ### Task 12: End-To-End Demo Path
 
