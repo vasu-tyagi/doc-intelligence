@@ -13,10 +13,10 @@ class Settings(BaseSettings):
 
     # Models. The latest Gemini Flash model lives in this one setting so it can
     # be updated without touching query logic. Embedding model is fixed by spec.
-    # NOTE: "gemini-2.5-flash" is a placeholder for "latest Flash"; verify the
-    # exact current model id against the live Gemini API console before relying
-    # on it. One-line change since the name lives only here.
-    llm_model: str = "gemini-2.5-flash"
+    # "gemini-3.5-flash" verified against the live Gemini model list and Google's
+    # free-tier docs as the current Flash model, free on the free tier. One-line
+    # change since the name lives only here.
+    llm_model: str = "gemini-3.5-flash"
     embedding_model: str = "text-embedding-004"
 
     # Chunking (fixed by spec).
