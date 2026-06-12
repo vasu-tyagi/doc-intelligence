@@ -130,6 +130,32 @@ guarded real run that actually executes Java and is skipped where it is
 unavailable. Added `opendataloader-pdf` to `requirements.txt` with a note that it
 is optional and falls back to PyMuPDF.
 
+## Task 6: Ingestion And Chunking
+
+### Page numbers survive chunking via node start offsets, not substring matching
+To let chunks span page boundaries (so short pages merge into richer chunks),
+pages are concatenated into one combined text stream and split once with
+`SentenceSplitter`. The risk was losing the page number. Probed the splitter and
+found each resulting node carries an exact `start_char_idx` into the source text.
+So the route records where each page begins in the combined stream and maps every
+node's `start_char_idx` back to a page (`_page_for_offset`, last page whose start
+is at or before the offset). This is exact and avoids fragile substring matching
+against whitespace-normalized chunk text.
+
+### A failing test clarified the start-page rule (short trailing pages get absorbed)
+First version of the "later page" test assumed a short page-2 sentence would start
+its own chunk and be tagged page 2. It failed: the chunk holding the page-2 marker
+had `start_char_idx=17500` while page 2 began at offset 20001. The splitter had
+absorbed the short trailing page-2 sentence into the FINAL page-1 chunk, which
+starts on page 1. Under our rule ("tag with the page where the chunk STARTS") that
+chunk is correctly page 1, so the implementation was right and the test assumption
+was wrong. Rewrote the test to make page 2 long enough to begin its own chunk and
+to assert that any chunk whose start offset lands within page 2 is tagged page 2.
+
+Takeaway worth saying on the demo call: the start-page rule means a short page can
+end up represented only inside a chunk tagged with the previous page. That is the
+intended trade-off of allowing cross-page chunks; it is not a bug.
+
 ## What The Agent Generated
 
 Code and autonomous choices produced by the agent, to be reviewed and understood
@@ -137,8 +163,11 @@ before the demo:
 
 - All scaffolding and code so far: `app/__init__.py`, `app/main.py` (`/health`),
   `app/config.py`, the extraction package (`base.py`, `llama_pdf.py`,
-  `opendataloader_pdf.py`), the tests, `pytest.ini`, `requirements.txt`,
-  `.env.example`.
+  `opendataloader_pdf.py`), `app/ingestion.py` (chunking), the tests,
+  `pytest.ini`, `requirements.txt`, `.env.example`.
+- The chunking design: concatenate pages, split once with `SentenceSplitter`, and
+  tag each chunk's start page from the node `start_char_idx`, plus unique
+  per-ingestion chunk ids.
 - The complex route's design: OpenDataLoader via the `convert(...)` text API with
   a page-number separator, the lazy-import isolation seam, and the PyMuPDF
   fallback returning the same shape.
