@@ -1,6 +1,8 @@
 # Learnings
 
-What broke during the build and how it was fixed. Updated as work happens.
+Build failures, fixes, generated-code notes, and developer decisions. Updated as
+work happens. The last two sections separate what the agent generated from what I
+(the developer) decided and own, because the assignment grades that separation.
 
 ## Task 1: Project Skeleton And Tooling
 
@@ -11,6 +13,12 @@ ChromaDB and LlamaIndex may not have prebuilt wheels yet, which would block late
 tasks (ingestion, vector store). The venv was empty (only pip), so rebuilding cost
 nothing. Recreated it with `/usr/bin/python3.11` to give the whole build a stable
 base. This is an environment choice, not a stack change.
+
+### Health test: red before green
+Wrote `tests/test_health.py` first. It failed at collection with
+`ModuleNotFoundError: No module named 'app.main'` because the app did not exist
+yet. That is the expected TDD red phase, not a bug. Added the minimal FastAPI app
+with a `/health` endpoint returning `{"status": "ok"}` and the test passed.
 
 ### Starlette TestClient deprecation warning broke pristine test output
 Running the health test produced a `StarletteDeprecationWarning` from
@@ -24,11 +32,21 @@ dropping the category and using a message-only regex with `.` standing in for th
 backtick characters: `ignore:Using .httpx. with .starlette.testclient. is deprecated`.
 Test output is now clean (1 passed, no warnings).
 
+### Deferred the heavy install, then installed everything up front
+For Task 1 I initially installed only the web and test dependencies (fastapi,
+uvicorn, python-multipart, pytest, httpx), planning to add LlamaIndex/ChromaDB with
+the tasks that use them. The developer overrode this and directed a full
+`requirements.txt` install before Task 2, so any wheel or dependency wall would
+surface while nothing was built on top. That was the better call (see next
+section). Recorded here as a decision that was reconsidered.
+
+## Dependencies And Environment
+
 ### Full dependency install verified on Python 3.11 before building further
-Installed all of `requirements.txt` up front to surface wheel/dependency problems
-while nothing was built on top. Everything installed from prebuilt wheels on 3.11
-(no source builds, no failures): chromadb 1.5.9, llama-index-core 0.14.22,
-pymupdf 1.27.2.3, and the Gemini integrations.
+Installed all of `requirements.txt` up front. Everything installed from prebuilt
+wheels on 3.11 (no source builds, no failures): chromadb 1.5.9,
+llama-index-core 0.14.22, pymupdf 1.27.2.3, and the Gemini integrations. Then
+imported every critical module to confirm it loads on 3.11.15.
 
 ### Swapped EOL google-generativeai integrations for google-genai
 The first Gemini integrations I picked, `llama-index-llms-gemini` and
@@ -38,11 +56,73 @@ has ended... switch to the google.genai package." It still imports, but it is EO
 and the newest Gemini Flash models (2.5+) are served through the new `google-genai`
 SDK, while CLAUDE.md fixes the LLM as the "latest Gemini Flash model."
 
-Replaced them with the maintained integrations `llama-index-llms-google-genai`
-(0.9.5) and `llama-index-embeddings-google-genai` (0.5.1), which use `google-genai`
-(2.8.0) and still support `text-embedding-004`. Uninstalled the old packages and
-the orphaned `google-generativeai` / `google-ai-generativelanguage`. Re-verified:
-all critical modules import on Python 3.11.15 with no EOL warning. Only a benign
-third-party `DeprecationWarning` from chromadb's use of `importlib.metadata`
-remains; it is not from our code. The stack is unchanged (LlamaIndex + Gemini +
-ChromaDB + text-embedding-004), only the integration package is the maintained one.
+I surfaced this to the developer, who decided to switch. Replaced them with the
+maintained integrations `llama-index-llms-google-genai` (0.9.5) and
+`llama-index-embeddings-google-genai` (0.5.1), which use `google-genai` (2.8.0) and
+still support `text-embedding-004`. Uninstalled the old packages and the orphaned
+`google-generativeai` / `google-ai-generativelanguage`. Re-verified: all critical
+modules import on Python 3.11.15 with no EOL warning. Only a benign third-party
+`DeprecationWarning` from chromadb's use of `importlib.metadata` remains; it is not
+from our code. The stack is unchanged (LlamaIndex + Gemini + ChromaDB +
+text-embedding-004), only the integration package is the maintained one.
+
+### Import-verification script tripped over the zsh glob
+My first import-check was a `python -c '...'` one-liner. The shell (zsh) tried to
+glob the `(warns)` substring inside the script and failed with "no matches found".
+This was a shell-quoting issue in my own command, not a code or dependency problem.
+Resolved by writing the check to a temp file (`/tmp/verify_imports.py`) and running
+that instead. Noted for completeness.
+
+## Task 2: Configuration
+
+### Config test: red before green
+Wrote `tests/test_config.py` first. It failed with
+`ModuleNotFoundError: No module named 'app.config'` (expected TDD red phase). Added
+`app/config.py` and all 7 config tests passed, full suite 8 passed clean.
+
+### Configuration choices the agent made
+The plan said "centralized settings" without naming a mechanism. Used
+`pydantic-settings` `BaseSettings` so the values live in one object and
+`GEMINI_API_KEY` loads from the environment or `.env`. Specific choices:
+
+- `llm_model = "gemini-2.5-flash"`. CLAUDE.md fixes the LLM as the "latest Gemini
+  Flash model" without naming a version. Picked the current Flash id and isolated
+  it in one setting so updating it is a one-line change, as the plan requires.
+- `score_threshold = 0.5`. A deliberate placeholder. The plan tunes this in Task 12
+  from logged similarity scores; it is read from this single setting in Task 9.
+- `gemini_api_key` defaults to `""` so config import does not fail without a key,
+  letting tests and tooling run keyless. The ingestion and query paths still need a
+  real key at call time.
+
+Nothing broke in Task 2.
+
+## What The Agent Generated
+
+Code and autonomous choices produced by the agent, to be reviewed and understood
+before the demo:
+
+- All scaffolding and code so far: `app/__init__.py`, `app/main.py` (`/health`),
+  `app/config.py`, `tests/test_health.py`, `tests/test_config.py`, `pytest.ini`,
+  `requirements.txt`, `.env.example`.
+- The decision to rebuild the venv on Python 3.11 (done proactively, then reported).
+- The `pytest.ini` warning filter and its two-attempt fix.
+- The recommendation to move off the EOL `google-generativeai` SDK (surfaced as a
+  choice; the developer decided).
+- The config mechanism (`pydantic-settings`) and the picked defaults: the Flash
+  model id, the `0.5` placeholder threshold, the optional API key, and the Chroma
+  collection / upload dir / log file names.
+
+## What The Developer Decided
+
+Decisions the developer made and owns:
+
+- The fixed stack, pipeline, and fixed values, authored in CLAUDE.md and the plan:
+  Python 3.11+, FastAPI, LlamaIndex, Gemini, ChromaDB; chunk_size 800,
+  chunk_overlap 100, top_k 3, embedding model `text-embedding-004`; and the design
+  that the retrieval score gate is the primary "I don't know" mechanism.
+- Test-first discipline and the per-task "build, show, stop for review" cadence.
+- Building directly on the `master` branch.
+- Switching to the maintained `google-genai` integrations after the agent flagged
+  the EOL warning.
+- Installing the full `requirements.txt` up front and verifying every import,
+  rather than deferring the heavy dependencies.
