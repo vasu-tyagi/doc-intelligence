@@ -12,12 +12,17 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
 
     # Models. The latest Gemini Flash model lives in this one setting so it can
-    # be updated without touching query logic. Embedding model is fixed by spec.
+    # be updated without touching query logic.
     # "gemini-3.5-flash" verified against the live Gemini model list and Google's
     # free-tier docs as the current Flash model, free on the free tier. One-line
     # change since the name lives only here.
     llm_model: str = "gemini-3.5-flash"
-    embedding_model: str = "text-embedding-004"
+    # Embedding model. The spec pinned "text-embedding-004", but that returns 404
+    # on the live API for this key; "gemini-embedding-001" is the verified-working
+    # free-tier replacement (real embedContent call succeeded). Similarity scores
+    # depend on this model, so the Task 12 score threshold must be tuned against
+    # gemini-embedding-001's actual output.
+    embedding_model: str = "gemini-embedding-001"
 
     # Chunking (fixed by spec).
     chunk_size: int = 800

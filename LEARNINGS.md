@@ -156,6 +156,47 @@ Takeaway worth saying on the demo call: the start-page rule means a short page c
 end up represented only inside a chunk tagged with the previous page. That is the
 intended trade-off of allowing cross-page chunks; it is not a bug.
 
+## Task 7: Gemini Embeddings And ChromaDB Storage
+
+### text-embedding-004 returns 404 on the live API; switched to gemini-embedding-001
+The unit tests mock embeddings, but the required real smoke check failed against
+the live Gemini API:
+
+```
+google.genai.errors.ClientError: 404 NOT_FOUND.
+models/text-embedding-004 is not found for API version v1beta, or is not
+supported for embedContent.
+```
+
+`ListModels` on this key showed the available embedding models are
+`gemini-embedding-001`, `gemini-embedding-2`, and `gemini-embedding-2-preview`;
+`text-embedding-004` is not present at all. A real `embedContent` call with
+`gemini-embedding-001` succeeded and returned a 3072-dimension vector. Per the
+developer's decision, changed `embedding_model` from the originally specified
+`text-embedding-004` (unusable here) to `gemini-embedding-001` (verified working,
+free tier). Updated `app/config.py`, the config test, `CLAUDE.md`, and
+`ARCHITECTURE.md` to record the change and the reason.
+
+Important consequence: similarity scores are produced by this embedding model, so
+the Task 12 score threshold (the primary "I don't know" gate) MUST be tuned
+against `gemini-embedding-001`'s actual score distribution, not against any
+text-embedding-004 assumption. Also note the dimensionality is 3072 here versus
+text-embedding-004's 768; the score gate is what matters for behavior, not the raw
+dimension.
+
+### ChromaDB in-memory client is a process-wide singleton
+While writing storage tests, two tests failed because data leaked across
+`index_nodes` calls. Probing showed `chromadb.EphemeralClient()` returns a shared
+`SharedSystemClient` keyed on the identifier "ephemeral"; every call with default
+settings reuses the same in-memory system, and constructing one with different
+settings even raises "An instance of Chroma already exists for ephemeral with
+different settings." So `get_or_create_collection(name)` accumulates data across
+ingestions. Fixed by making `index_nodes` clear the collection's contents before
+adding, giving replace-on-ingest (single-document, session-local) semantics, and
+rewrote the test to assert that re-indexing replaces the prior document. Tests
+that need isolation pass distinct collection names. Added a `filterwarnings` entry
+for the benign opentelemetry `SelectableGroups` deprecation that chromadb pulls in.
+
 ## What The Agent Generated
 
 Code and autonomous choices produced by the agent, to be reviewed and understood
@@ -168,6 +209,9 @@ before the demo:
 - The chunking design: concatenate pages, split once with `SentenceSplitter`, and
   tag each chunk's start page from the node `start_char_idx`, plus unique
   per-ingestion chunk ids.
+- The storage design in `app/ingestion.py`: `build_embed_model` (Gemini
+  embeddings) and `index_nodes` (session-local in-memory ChromaDB with inline
+  metadata and replace-on-ingest).
 - The complex route's design: OpenDataLoader via the `convert(...)` text API with
   a page-number separator, the lazy-import isolation seam, and the PyMuPDF
   fallback returning the same shape.
@@ -191,6 +235,10 @@ Decisions the developer made and owns:
 - Building directly on the `master` branch.
 - Switching to the maintained `google-genai` integrations after the agent flagged
   the EOL warning.
+- Setting `llm_model` to `gemini-3.5-flash` (verified current free-tier Flash).
+- Switching the embedding model to `gemini-embedding-001` after the real call
+  proved `text-embedding-004` is unavailable on this key, and accepting the
+  consequent change to the fixed spec and docs.
 - Installing the full `requirements.txt` up front and verifying every import,
   rather than deferring the heavy dependencies.
 - Time-boxing the OpenDataLoader/Java setup: probe for Java, attempt install and a

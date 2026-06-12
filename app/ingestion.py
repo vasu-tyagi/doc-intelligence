@@ -9,9 +9,14 @@ Embedding and ChromaDB storage are added in Task 7.
 from pathlib import Path
 from uuid import uuid4
 
-from llama_index.core import Document
+import chromadb
+from chromadb.api.models.Collection import Collection
+from llama_index.core import Document, StorageContext, VectorStoreIndex
+from llama_index.core.base.embeddings.base import BaseEmbedding
 from llama_index.core.node_parser import SentenceSplitter
 from llama_index.core.schema import TextNode
+from llama_index.embeddings.google_genai import GoogleGenAIEmbedding
+from llama_index.vector_stores.chroma import ChromaVectorStore
 
 from app.config import settings
 from app.extraction.base import PageText
@@ -76,3 +81,44 @@ def chunk_pages(pages: list[PageText]) -> list[TextNode]:
         }
 
     return nodes
+
+
+def build_embed_model() -> GoogleGenAIEmbedding:
+    """Gemini embeddings (text-embedding-004) using the key from settings/.env."""
+    return GoogleGenAIEmbedding(
+        model_name=settings.embedding_model,
+        api_key=settings.gemini_api_key,
+    )
+
+
+def index_nodes(
+    nodes: list[TextNode],
+    embed_model: BaseEmbedding | None = None,
+    collection_name: str | None = None,
+) -> tuple[VectorStoreIndex, Collection]:
+    """Embed nodes and store them in a session-local (in-memory) ChromaDB
+    collection with inline metadata. Returns the index (for querying) and the
+    collection (for inspection/logging). Tests pass a fake embed_model.
+    """
+    embed_model = embed_model or build_embed_model()
+    collection_name = collection_name or settings.chroma_collection_name
+
+    # EphemeralClient keeps storage in memory for the process lifetime: no
+    # persistence beyond the session, per the spec. Note ChromaDB's in-memory
+    # client is a process-wide singleton, so the named collection persists across
+    # calls. Clear it first so a new ingestion REPLACES the previous document
+    # (single-document session) rather than appending.
+    client = chromadb.EphemeralClient()
+    collection = client.get_or_create_collection(collection_name)
+    existing_ids = collection.get()["ids"]
+    if existing_ids:
+        collection.delete(ids=existing_ids)
+    vector_store = ChromaVectorStore(chroma_collection=collection)
+    storage_context = StorageContext.from_defaults(vector_store=vector_store)
+
+    index = VectorStoreIndex(
+        nodes,
+        storage_context=storage_context,
+        embed_model=embed_model,
+    )
+    return index, collection

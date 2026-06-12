@@ -13,8 +13,10 @@ def test_retrieval_top_k_is_3():
     assert settings.top_k == 3
 
 
-def test_embedding_model_is_text_embedding_004():
-    assert settings.embedding_model == "text-embedding-004"
+def test_embedding_model_is_gemini_embedding_001():
+    # Spec pinned text-embedding-004, but it returns 404 on the live API for this
+    # key; gemini-embedding-001 is the verified-working free-tier replacement.
+    assert settings.embedding_model == "gemini-embedding-001"
 
 
 def test_llm_model_is_a_single_nonempty_setting():
