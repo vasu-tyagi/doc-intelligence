@@ -6,8 +6,8 @@ python-multipart
 # LlamaIndex backbone (ingestion, chunking, vector store, query)
 llama-index-core
 llama-index-readers-file
-llama-index-llms-gemini
-llama-index-embeddings-gemini
+llama-index-llms-google-genai
+llama-index-embeddings-google-genai
 llama-index-vector-stores-chroma
 
 # Vector store
