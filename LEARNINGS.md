@@ -212,6 +212,10 @@ before the demo:
 - The storage design in `app/ingestion.py`: `build_embed_model` (Gemini
   embeddings) and `index_nodes` (session-local in-memory ChromaDB with inline
   metadata and replace-on-ingest).
+- The upload API (`app/main.py` `/upload`), `app/models.py` (`UploadResponse`),
+  and `app/state.py` (session singleton). Uses a `get_embed_model` FastAPI
+  dependency so tests inject a fake embedding while real extraction, chunking and
+  Chroma storage run for real.
 - The complex route's design: OpenDataLoader via the `convert(...)` text API with
   a page-number separator, the lazy-import isolation seam, and the PyMuPDF
   fallback returning the same shape.
