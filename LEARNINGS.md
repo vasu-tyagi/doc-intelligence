@@ -271,6 +271,11 @@ before the demo:
   Gemini Flash call, and `QueryResult` with citations. The `/query` endpoint uses
   a `get_llm` dependency so tests inject a fake LLM and assert it is not called
   when the gate fires. `retrieve_fn` is injectable so gate tests control scores.
+- Per-query file logging (`app/logging_config.py`): a dedicated, non-propagating
+  query logger and `log_query_record` that writes one JSON record per query (query,
+  retrieved chunk IDs, unknown flag, latency_ms, top_score). `answer_query` logs
+  once per query for both paths, so gated "I don't know" queries are recorded with
+  their retrieved chunk IDs even though the LLM is not called.
 - The complex route's design: OpenDataLoader via the `convert(...)` text API with
   a page-number separator, the lazy-import isolation seam, and the PyMuPDF
   fallback returning the same shape.

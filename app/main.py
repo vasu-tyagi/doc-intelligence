@@ -8,11 +8,15 @@ from app.extraction.base import Extractor, ExtractionError
 from app.extraction.llama_pdf import LlamaPDFExtractor
 from app.extraction.opendataloader_pdf import OpenDataLoaderExtractor
 from app.ingestion import build_embed_model, chunk_pages, index_nodes
+from app.logging_config import configure_query_logging
 from app.models import QueryAnswer, QueryRequest, UploadResponse
 from app.query import answer_query, build_llm
 from app.state import session
 
 app = FastAPI(title="AI Document Intelligence")
+
+# Send per-query records to the configured log file for the running server.
+configure_query_logging()
 
 # Extraction routes selectable from the UI. Default is the LlamaIndex reader.
 _EXTRACTORS: dict[str, type[Extractor]] = {

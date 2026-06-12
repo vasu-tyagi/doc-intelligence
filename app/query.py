@@ -7,7 +7,7 @@ primary gate. Retrieval scores are oriented higher = more similar (verified
 against the live embedding model).
 """
 
-import logging
+import time
 from dataclasses import dataclass
 from typing import Callable, Optional
 
@@ -16,8 +16,7 @@ from llama_index.core.schema import NodeWithScore
 from llama_index.llms.google_genai import GoogleGenAI
 
 from app.config import settings
-
-logger = logging.getLogger(__name__)
+from app.logging_config import log_query_record
 
 UNKNOWN_ANSWER = "I couldn't find this in the document."
 
@@ -66,44 +65,47 @@ def answer_query(
     llm=None,
     retrieve_fn: Callable[[str, object], list[NodeWithScore]] = retrieve,
 ) -> QueryResult:
+    start = time.perf_counter()
     results = retrieve_fn(question, index)
+    retrieved_chunk_ids = [r.node.metadata.get("chunk_id") for r in results]
     top_score = _top_score(results)
 
     # PRIMARY gate: no usable retrieval or top score below threshold -> do not
-    # call the LLM. Log the score either way so the threshold can be tuned.
+    # call the LLM, return the canned response.
     if top_score is None or top_score < settings.score_threshold:
-        logger.info(
-            "query gated as unknown | top_score=%s threshold=%s | %r",
-            top_score,
-            settings.score_threshold,
-            question,
+        result = QueryResult(UNKNOWN_ANSWER, True, top_score, [], [])
+    else:
+        context = "\n\n".join(
+            f"[page {r.node.metadata.get('page_number')}] {r.node.get_content()}"
+            for r in results
         )
-        return QueryResult(UNKNOWN_ANSWER, True, top_score, [], [])
+        messages = [
+            ChatMessage(role=MessageRole.SYSTEM, content=SYSTEM_PROMPT),
+            ChatMessage(
+                role=MessageRole.USER,
+                content=f"Context:\n{context}\n\nQuestion: {question}",
+            ),
+        ]
+        llm = llm or build_llm()
+        response = llm.chat(messages)
+        citations = [
+            Citation(r.node.metadata.get("page_number"), r.node.metadata.get("chunk_id"))
+            for r in results
+        ]
+        result = QueryResult(
+            response.message.content,
+            False,
+            top_score,
+            citations,
+            [c.chunk_id for c in citations],
+        )
 
-    context = "\n\n".join(
-        f"[page {r.node.metadata.get('page_number')}] {r.node.get_content()}"
-        for r in results
+    # Log every query, including gated "I don't know" results (LLM not called).
+    log_query_record(
+        query=question,
+        retrieved_chunk_ids=retrieved_chunk_ids,
+        is_unknown=result.is_unknown,
+        latency_seconds=time.perf_counter() - start,
+        top_score=top_score,
     )
-    messages = [
-        ChatMessage(role=MessageRole.SYSTEM, content=SYSTEM_PROMPT),
-        ChatMessage(
-            role=MessageRole.USER,
-            content=f"Context:\n{context}\n\nQuestion: {question}",
-        ),
-    ]
-
-    llm = llm or build_llm()
-    response = llm.chat(messages)
-    answer = response.message.content
-
-    citations = [
-        Citation(r.node.metadata.get("page_number"), r.node.metadata.get("chunk_id"))
-        for r in results
-    ]
-    logger.info(
-        "query answered | top_score=%s pages=%s | %r",
-        top_score,
-        [c.page_number for c in citations],
-        question,
-    )
-    return QueryResult(answer, False, top_score, citations, [c.chunk_id for c in citations])
+    return result
