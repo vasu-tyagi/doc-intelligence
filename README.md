@@ -12,6 +12,10 @@ from the provided context.
 
 Built with FastAPI, LlamaIndex, Gemini (both the LLM and embeddings), and ChromaDB.
 
+# AI Document Intelligence
+
+![AI Document Intelligence Screenshot](images/app-demo.png)
+
 ## What it does
 
 1. You upload a PDF and pick an extraction route (Standard LlamaIndex reader by
